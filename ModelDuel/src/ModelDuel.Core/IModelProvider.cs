@@ -1,15 +1,18 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using ModelDuel.Core.Models;
 
-namespace ModelDuel.Core
+namespace ModelDuel.Core;
+
+/// <summary>
+/// Common contract implemented by every AI model provider (OpenAI, Gemini, Claude, Hugging Face, etc.).
+/// Adding a new provider only requires implementing this interface in ModelDuel.Providers.
+/// </summary>
+public interface IModelProvider
 {
-   
-    public interface IModelProvider
-    {
-        string Id { get; }
-        string DisplayName { get; }
-    }
+    string Id { get; }
+    string DisplayName { get; }
+    IReadOnlyList<ModelInfo> SupportedModels { get; }
+
+    IAsyncEnumerable<ModelStreamChunk> StreamResponseAsync(
+        ModelRequest request,
+        CancellationToken cancellationToken = default);
 }

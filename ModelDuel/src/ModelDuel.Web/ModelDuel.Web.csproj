@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\ModelDuel.Core\ModelDuel.Core.csproj" />
+    <ProjectReference Include="..\ModelDuel.Data\ModelDuel.Data.csproj" />
+    <ProjectReference Include="..\ModelDuel.Providers\ModelDuel.Providers.csproj" />
+    <ProjectReference Include="..\ModelDuel.Application\ModelDuel.Application.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>
