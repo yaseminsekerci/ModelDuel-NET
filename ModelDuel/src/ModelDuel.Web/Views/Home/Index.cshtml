@@ -1,8 +1,70 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "ModelDuel";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="py-5">
+    <div class="text-center mb-5">
+        <h1 class="display-4 fw-bold">ModelDuel</h1>
+        <p class="lead">
+            Aynı prompt'u farklı yapay zekâ modelleriyle karşılaştır.
+        </p>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <label for="prompt" class="form-label fw-bold">
+                Prompt'un
+            </label>
+
+            <textarea id="prompt"
+                      class="form-control mb-3"
+                      rows="5"
+                      placeholder="Örneğin: .NET 9'da Minimal API nedir?"></textarea>
+
+            <h5 class="mb-3">Modeller</h5>
+
+            <div id="models" class="row g-3">
+                <p>Modeller yükleniyor...</p>
+            </div>
+
+            <button id="duelButton" class="btn btn-primary mt-4" disabled>
+                Düelloyu Başlat
+            </button>
+        </div>
+    </div>
 </div>
+
+@section Scripts {
+    <script>
+        async function loadModels() {
+            const response = await fetch('/api/models');
+            const models = await response.json();
+            const container = document.getElementById('models');
+
+            container.innerHTML = models.map((item, index) => `
+                <div class="col-md-6">
+                    <label class="card h-100 p-3">
+                        <div class="form-check">
+                            <input
+                                class="form-check-input model-checkbox"
+                                type="checkbox"
+                                value="${item.providerId}|${item.model.id}"
+                                id="model-${index}">
+                            <span class="form-check-label" for="model-${index}">
+                                <strong>${item.model.displayName}</strong>
+                                <br>
+                                <small class="text-muted">
+                                    ${item.providerDisplayName}
+                                </small>
+                            </span>
+                        </div>
+                    </label>
+                </div>
+            `).join('');
+
+            document.getElementById('duelButton').disabled = false;
+        }
+
+        loadModels();
+    </script>
+}
