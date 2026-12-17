@@ -36,7 +36,10 @@ public sealed record DuelStreamUpdate(
     string ModelId,
     string ContentDelta,
     bool IsComplete = false,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    long ElapsedMilliseconds = 0,
+    int EstimatedOutputTokens = 0,
+    string? FinishReason = null);
 
 /// <summary>
 /// Final result for a single model participating in a duel.
@@ -51,7 +54,11 @@ public sealed record ModelDuelOutcome(
     int OutputTokens,
     decimal EstimatedCostUsd,
     long ElapsedMilliseconds,
-    string? ErrorMessage = null)
+    string? ErrorMessage = null,
+    long? TimeToFirstTokenMilliseconds = null,
+    double TokensPerSecond = 0,
+    int ResponseBytes = 0,
+    string FinishReason = "stop")
 {
     public bool IsSuccess => ErrorMessage is null;
 }
@@ -62,3 +69,21 @@ public sealed record ModelDuelOutcome(
 public sealed record DuelResult(
     string Prompt,
     IReadOnlyList<ModelDuelOutcome> Outcomes);
+
+/// <summary>
+/// Stored summary of a completed duel during the current application session.
+/// </summary>
+public sealed record DuelHistoryEntry(
+    Guid Id,
+    DateTimeOffset CreatedAt,
+    DuelResult Result,
+    decimal TotalCostUsd);
+
+/// <summary>
+/// Live aggregate metrics across all duels executed in the current session.
+/// </summary>
+public sealed record SessionStats(
+    int TotalRuns,
+    decimal TotalCostUsd,
+    double AverageLatencySeconds,
+    int HistoryCount);
