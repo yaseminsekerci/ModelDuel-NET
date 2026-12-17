@@ -15,6 +15,7 @@
 
         <div class="nav-actions">
             <span id="connStatus" class="conn-pill">Bağlanıyor...</span>
+            <button id="boardBtn" type="button" class="ghost-btn">🏆 Skor Tablosu</button>
             <button id="keysBtn" type="button" class="ghost-btn">API Anahtarları</button>
         </div>
     </header>
@@ -135,6 +136,21 @@
         <div class="modal-actions">
             <button id="clearKeysBtn" type="button" class="ghost-btn">Temizle</button>
             <button id="saveKeysBtn" type="button" class="primary-btn">Kaydet</button>
+        </div>
+    </div>
+</div>
+
+<div id="boardModal" class="modal-backdrop hidden">
+    <div class="modal">
+        <div class="modal-head">
+            <h2>🏆 Kişisel Skor Tablosu</h2>
+            <button id="closeBoardBtn" type="button" class="icon-btn">Kapat</button>
+        </div>
+        <div id="boardList" class="board-list">
+            <p class="modal-note">Henüz oy verilmedi. İki modeli yarıştırıp beğendiğin cevabı seç!</p>
+        </div>
+        <div class="modal-actions">
+            <button id="resetBoardBtn" type="button" class="ghost-btn">Skorları Sıfırla</button>
         </div>
     </div>
 </div>

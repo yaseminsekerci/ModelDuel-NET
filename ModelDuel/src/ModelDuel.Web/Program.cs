@@ -16,6 +16,7 @@ builder.Services.AddTransient<IModelProvider>(sp => sp.GetRequiredService<Gemini
 
 builder.Services.AddScoped<DuelService>();
 builder.Services.AddSingleton<DuelHistoryService>();
+builder.Services.AddSingleton<LeaderboardService>();
 builder.Services.AddSingleton<DuelCancellationRegistry>();
 
 var app = builder.Build();
@@ -53,6 +54,33 @@ app.MapGet(
         stats = historyService.GetStats(),
         entries = historyService.GetRecent()
     }));
+
+app.MapGet(
+    "/api/leaderboard",
+    (LeaderboardService leaderboard) => Results.Ok(leaderboard.GetStandings()));
+
+app.MapPost(
+    "/api/leaderboard/vote",
+    (VoteRequest vote, LeaderboardService leaderboard) =>
+    {
+        if (vote is null ||
+            string.IsNullOrWhiteSpace(vote.WinnerModelId) ||
+            string.IsNullOrWhiteSpace(vote.LoserModelId))
+        {
+            return Results.BadRequest(new { error = "Winner and loser model IDs are required." });
+        }
+
+        leaderboard.RecordVote(vote);
+        return Results.Ok(leaderboard.GetStandings());
+    });
+
+app.MapDelete(
+    "/api/leaderboard",
+    (LeaderboardService leaderboard) =>
+    {
+        leaderboard.Reset();
+        return Results.Ok(leaderboard.GetStandings());
+    });
 
 app.MapPost(
     "/api/duels",

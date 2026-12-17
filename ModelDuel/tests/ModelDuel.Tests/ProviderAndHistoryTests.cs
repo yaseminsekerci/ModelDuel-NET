@@ -125,6 +125,26 @@ public class ProviderAndHistoryTests
         Assert.Single(history.GetRecent());
     }
 
+    [Fact]
+    public void LeaderboardService_RecordsVotesAndSortsByWins()
+    {
+        var board = new LeaderboardService();
+        board.RecordVote(new VoteRequest("gemini-3.8-flash", "Gemini 3.8 Flash", "mock-fast", "Mock Fast"));
+        board.RecordVote(new VoteRequest("gemini-3.8-flash", "Gemini 3.8 Flash", "mock-fast", "Mock Fast"));
+        board.RecordVote(new VoteRequest("mock-fast", "Mock Fast", "gemini-3.8-flash", "Gemini 3.8 Flash"));
+
+        var standings = board.GetStandings();
+
+        Assert.Equal(2, standings.Count);
+        Assert.Equal("gemini-3.8-flash", standings[0].ModelId);
+        Assert.Equal(2, standings[0].Wins);
+        Assert.Equal(3, standings[0].Matches);
+        Assert.Equal(66.7, standings[0].WinRatePercent);
+
+        board.Reset();
+        Assert.Empty(board.GetStandings());
+    }
+
     private sealed class StubSseHandler(string sseBody) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

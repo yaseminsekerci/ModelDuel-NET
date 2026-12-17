@@ -16,6 +16,11 @@
         runBtn: document.getElementById("runBtn"),
         stopBtn: document.getElementById("stopBtn"),
         blindToggle: document.getElementById("blindToggle"),
+        boardBtn: document.getElementById("boardBtn"),
+        boardModal: document.getElementById("boardModal"),
+        closeBoardBtn: document.getElementById("closeBoardBtn"),
+        resetBoardBtn: document.getElementById("resetBoardBtn"),
+        boardList: document.getElementById("boardList"),
         keysBtn: document.getElementById("keysBtn"),
         keysModal: document.getElementById("keysModal"),
         closeModalBtn: document.getElementById("closeModalBtn"),
@@ -36,6 +41,7 @@
     let revealed = true;
     let currentRunModels = [];
     let lastOutcomes = [];
+    let hasVotedThisRound = false;
 
     const connection = new signalR.HubConnectionBuilder()
         .withUrl("/hubs/duel")
@@ -170,6 +176,7 @@
         running = true;
         texts = ["", ""];
         lastOutcomes = [];
+        hasVotedThisRound = false;
         currentRunModels = pair;
         revealed = !blindMode;
         el.runBtn.disabled = true;
@@ -237,6 +244,54 @@
         }
     }
 
+    async function recordVote(winnerModel, loserModel) {
+        try {
+            await fetch("/api/leaderboard/vote", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    winnerModelId: winnerModel.model.id,
+                    winnerDisplayName: winnerModel.model.displayName,
+                    loserModelId: loserModel.model.id,
+                    loserDisplayName: loserModel.model.displayName
+                })
+            });
+        } catch {
+            // Silent fallback if offline.
+        }
+    }
+
+    async function openLeaderboard() {
+        el.boardModal.classList.remove("hidden");
+        const res = await fetch("/api/leaderboard");
+        if (res.ok) {
+            renderLeaderboard(await res.json());
+        }
+    }
+
+    function renderLeaderboard(entries) {
+        if (!entries || entries.length === 0) {
+            el.boardList.innerHTML = `<p class="modal-note">Henüz oy verilmedi. İki modeli yarıştırıp beğendiğin cevabı seç!</p>`;
+            return;
+        }
+
+        el.boardList.innerHTML = "";
+        entries.forEach((item, idx) => {
+            const row = document.createElement("div");
+            row.className = "board-row";
+
+            const title = document.createElement("strong");
+            title.textContent = `#${idx + 1} ${item.displayName}`;
+
+            const stats = document.createElement("span");
+            stats.textContent = `${item.wins}/${item.matches} galibiyet (%${item.winRatePercent})`;
+
+            row.appendChild(title);
+            row.appendChild(stats);
+            el.boardList.appendChild(row);
+        });
+    }
+
     function bindEvents() {
         document.querySelectorAll(".q-pill").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -278,17 +333,37 @@
         });
 
         document.querySelectorAll("[data-vote]").forEach(btn => {
-            btn.addEventListener("click", () => {
+            btn.addEventListener("click", async () => {
                 const winner = Number(btn.dataset.vote);
+                const loser = winner === 0 ? 1 : 0;
+
                 if (!revealed) {
                     revealed = true;
                     syncTitles();
                     lastOutcomes.forEach(o => renderCardStat(o));
                 }
+
                 [0, 1].forEach(i => document.getElementById(`card${i}`).classList.toggle("is-winner", i === winner));
                 const winnerName = document.getElementById(`cardName${winner}`).textContent;
+
+                if (!hasVotedThisRound && currentRunModels.length === 2) {
+                    hasVotedThisRound = true;
+                    await recordVote(currentRunModels[winner], currentRunModels[loser]);
+                }
+
                 showToast(`🏆 Kazanan: ${winnerName}`);
             });
+        });
+
+        el.boardBtn.addEventListener("click", openLeaderboard);
+        el.closeBoardBtn.addEventListener("click", () => el.boardModal.classList.add("hidden"));
+        el.boardModal.addEventListener("click", e => {
+            if (e.target === el.boardModal) el.boardModal.classList.add("hidden");
+        });
+        el.resetBoardBtn.addEventListener("click", async () => {
+            const res = await fetch("/api/leaderboard", { method: "DELETE" });
+            if (res.ok) renderLeaderboard(await res.json());
+            showToast("Skorlar sıfırlandı");
         });
 
         el.keysBtn.addEventListener("click", () => {

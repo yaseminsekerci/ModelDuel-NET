@@ -506,6 +506,31 @@ body {
     color: #fb7185;
 }
 
+.board-list {
+    display: grid;
+    gap: 8px;
+}
+
+.board-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    font-size: 0.86rem;
+}
+
+.board-row strong {
+    color: var(--text);
+}
+
+.board-row span {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
 .modal-actions {
     display: flex;
     justify-content: flex-end;
