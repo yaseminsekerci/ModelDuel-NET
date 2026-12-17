@@ -15,6 +15,7 @@
         modelBSelect: document.getElementById("modelBSelect"),
         runBtn: document.getElementById("runBtn"),
         stopBtn: document.getElementById("stopBtn"),
+        blindToggle: document.getElementById("blindToggle"),
         keysBtn: document.getElementById("keysBtn"),
         keysModal: document.getElementById("keysModal"),
         closeModalBtn: document.getElementById("closeModalBtn"),
@@ -31,6 +32,10 @@
     let keys = loadKeys();
     let texts = ["", ""];
     let running = false;
+    let blindMode = false;
+    let revealed = true;
+    let currentRunModels = [];
+    let lastOutcomes = [];
 
     const connection = new signalR.HubConnectionBuilder()
         .withUrl("/hubs/duel")
@@ -67,17 +72,20 @@
 
     connection.on("DuelCompleted", payload => {
         finishRun();
-        const outcomes = payload?.entry?.result?.outcomes || [];
-        outcomes.forEach(o => {
-            const i = o.targetIndex;
-            if (i !== 0 && i !== 1) return;
-            const sec = (o.elapsedMilliseconds / 1000).toFixed(2);
-            const cost = Number(o.estimatedCostUsd || 0).toFixed(4);
-            document.getElementById(`cardStat${i}`).textContent =
-                o.errorMessage ? "Hata" : `${sec} sn · $${cost}`;
-            document.querySelector(`[data-vote="${i}"]`).disabled = Boolean(o.errorMessage);
-        });
+        lastOutcomes = payload?.entry?.result?.outcomes || [];
+        lastOutcomes.forEach(o => renderCardStat(o));
     });
+
+    function renderCardStat(outcome) {
+        const i = outcome.targetIndex;
+        if (i !== 0 && i !== 1) return;
+        const sec = (outcome.elapsedMilliseconds / 1000).toFixed(2);
+        const cost = Number(outcome.estimatedCostUsd || 0).toFixed(4);
+        document.getElementById(`cardStat${i}`).textContent = outcome.errorMessage
+            ? "Hata"
+            : (revealed ? `${sec} sn · $${cost}` : `${sec} sn · Gizli`);
+        document.querySelector(`[data-vote="${i}"]`).disabled = Boolean(outcome.errorMessage);
+    }
 
     connection.on("DuelError", msg => {
         finishRun();
@@ -125,8 +133,17 @@
     }
 
     function syncTitles() {
-        [el.modelASelect, el.modelBSelect].forEach((sel, i) => {
-            const found = findModel(sel.value);
+        if (blindMode && !revealed) {
+            document.getElementById("cardName0").textContent = "Aday A (Gizli)";
+            document.getElementById("cardName1").textContent = "Aday B (Gizli)";
+            return;
+        }
+
+        const source = currentRunModels.length === 2 && revealed
+            ? currentRunModels
+            : [findModel(el.modelASelect.value), findModel(el.modelBSelect.value)];
+
+        source.forEach((found, i) => {
             if (found) document.getElementById(`cardName${i}`).textContent = found.model.displayName;
         });
     }
@@ -144,8 +161,17 @@
         const mB = findModel(el.modelBSelect.value);
         if (!mA || !mB) return;
 
+        // Kör mod açıkken iki modeli rastgele sağ/sol kartlara dağıtırız.
+        const pair = [mA, mB];
+        if (blindMode && Math.random() < 0.5) {
+            [pair[0], pair[1]] = [pair[1], pair[0]];
+        }
+
         running = true;
         texts = ["", ""];
+        lastOutcomes = [];
+        currentRunModels = pair;
+        revealed = !blindMode;
         el.runBtn.disabled = true;
         el.stopBtn.classList.remove("hidden");
         syncTitles();
@@ -161,10 +187,11 @@
 
         const req = {
             prompt,
-            targets: [
-                { providerId: mA.providerId, modelId: mA.model.id, apiKey: keys[mA.providerId] || null },
-                { providerId: mB.providerId, modelId: mB.model.id, apiKey: keys[mB.providerId] || null }
-            ]
+            targets: pair.map(m => ({
+                providerId: m.providerId,
+                modelId: m.model.id,
+                apiKey: keys[m.providerId] || null
+            }))
         };
 
         try {
@@ -219,8 +246,18 @@
             });
         });
 
-        el.modelASelect.addEventListener("change", syncTitles);
-        el.modelBSelect.addEventListener("change", syncTitles);
+        el.blindToggle.addEventListener("click", () => {
+            if (running) return;
+            blindMode = !blindMode;
+            el.blindToggle.classList.toggle("is-active", blindMode);
+            el.blindToggle.setAttribute("aria-pressed", String(blindMode));
+            el.blindToggle.textContent = blindMode ? "🎭 Kör Mod: Açık" : "🎭 Kör Mod: Kapalı";
+            revealed = !blindMode;
+            syncTitles();
+        });
+
+        el.modelASelect.addEventListener("change", () => { currentRunModels = []; syncTitles(); });
+        el.modelBSelect.addEventListener("change", () => { currentRunModels = []; syncTitles(); });
         el.runBtn.addEventListener("click", startDuel);
         el.stopBtn.addEventListener("click", () => connection.invoke("StopDuel"));
 
@@ -243,8 +280,14 @@
         document.querySelectorAll("[data-vote]").forEach(btn => {
             btn.addEventListener("click", () => {
                 const winner = Number(btn.dataset.vote);
+                if (!revealed) {
+                    revealed = true;
+                    syncTitles();
+                    lastOutcomes.forEach(o => renderCardStat(o));
+                }
                 [0, 1].forEach(i => document.getElementById(`card${i}`).classList.toggle("is-winner", i === winner));
-                showToast(`${document.getElementById(`cardName${winner}`).textContent} seçildi!`);
+                const winnerName = document.getElementById(`cardName${winner}`).textContent;
+                showToast(`🏆 Kazanan: ${winnerName}`);
             });
         });
 

@@ -124,11 +124,42 @@ body {
     border-color: var(--border-focus);
 }
 
+.composer-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
 .quick-pills {
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
-    margin-bottom: 12px;
+}
+
+.blind-btn {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.blind-btn:hover {
+    color: var(--text);
+    border-color: rgba(167, 139, 250, 0.45);
+}
+
+.blind-btn.is-active {
+    color: #e9ddff;
+    border-color: rgba(167, 139, 250, 0.55);
+    background: rgba(167, 139, 250, 0.16);
 }
 
 .q-pill {

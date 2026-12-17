@@ -26,11 +26,17 @@
         </section>
 
         <section class="composer">
-            <div class="quick-pills">
-                <button type="button" class="q-pill is-active" data-preset="general">Genel</button>
-                <button type="button" class="q-pill" data-preset="translate">Çeviri</button>
-                <button type="button" class="q-pill" data-preset="code">Kod</button>
-                <button type="button" class="q-pill" data-preset="summary">Özet</button>
+            <div class="composer-top">
+                <div class="quick-pills">
+                    <button type="button" class="q-pill is-active" data-preset="general">Genel</button>
+                    <button type="button" class="q-pill" data-preset="translate">Çeviri</button>
+                    <button type="button" class="q-pill" data-preset="code">Kod</button>
+                    <button type="button" class="q-pill" data-preset="summary">Özet</button>
+                </div>
+
+                <button id="blindToggle" type="button" class="blind-btn" aria-pressed="false">
+                    🎭 Kör Mod: Kapalı
+                </button>
             </div>
 
             <textarea id="promptInput"
