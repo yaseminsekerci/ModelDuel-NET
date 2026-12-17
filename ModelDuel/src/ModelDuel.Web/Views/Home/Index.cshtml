@@ -1,70 +1,300 @@
 ﻿@{
-    ViewData["Title"] = "ModelDuel";
+    ViewData["Title"] = "ModelDuel — Live LLM Comparison Lab";
 }
 
-<div class="py-5">
-    <div class="text-center mb-5">
-        <h1 class="display-4 fw-bold">ModelDuel</h1>
-        <p class="lead">
-            Aynı prompt'u farklı yapay zekâ modelleriyle karşılaştır.
-        </p>
+@section Styles {
+    <link rel="stylesheet" href="~/css/duel.css" asp-append-version="true" />
+}
+
+<div class="duel-shell">
+    <header class="topbar">
+        <div class="topbar-left">
+            <div class="brand">
+                <span class="brand-icon">⚔</span>
+                <span>ModelDuel</span>
+            </div>
+            <span class="pill">v1.2.0 · .NET 9.0 · Self-Hosted</span>
+            <span id="signalrPill" class="pill signalr-pill">
+                <span class="signalr-dot"></span>
+                <span id="signalrText">Connecting SignalR...</span>
+            </span>
+        </div>
+
+        <div class="topbar-right">
+            <button id="apiKeysBtn" type="button" class="pill pill-btn">🔑 API Keys (0 Active)</button>
+            <button id="historyBtn" type="button" class="pill pill-btn">🕘 Session History</button>
+        </div>
+    </header>
+
+    <div class="telemetry-bar">
+        <span class="telemetry-item">Active Providers: <strong>Mock, OpenAI, Gemini</strong></span>
+        <span class="telemetry-item">Session Runs: <strong id="statsRuns">0 runs</strong></span>
+        <span class="telemetry-item">Avg Latency: <strong id="statsLatency">—</strong></span>
+        <span class="telemetry-item">Session Cost: <strong id="statsCost">$0.0000</strong></span>
+        <span class="telemetry-item">History: <strong id="statsHistory">0 saved</strong></span>
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <label for="prompt" class="form-label fw-bold">
-                Prompt'un
-            </label>
-
-            <textarea id="prompt"
-                      class="form-control mb-3"
-                      rows="5"
-                      placeholder="Örneğin: .NET 9'da Minimal API nedir?"></textarea>
-
-            <h5 class="mb-3">Modeller</h5>
-
-            <div id="models" class="row g-3">
-                <p>Modeller yükleniyor...</p>
+    <section class="workbench">
+        <div class="workbench-header">
+            <div class="workbench-title-group">
+                <span class="section-kicker">Prompt Workbench</span>
+                <div class="preset-tabs">
+                    <button type="button" class="preset-tab is-active" data-preset="code">Code Generation</button>
+                    <button type="button" class="preset-tab" data-preset="creative">Creative Writing</button>
+                    <button type="button" class="preset-tab" data-preset="debugging">Debugging</button>
+                    <button type="button" class="preset-tab" data-preset="json">JSON Output</button>
+                    <button type="button" class="preset-tab" data-preset="translation">Translation</button>
+                    <button type="button" class="preset-tab" data-preset="custom">Custom</button>
+                </div>
             </div>
 
-            <button id="duelButton" class="btn btn-primary mt-4" disabled>
-                Düelloyu Başlat
-            </button>
+            <div class="workbench-controls-top">
+                <span class="pill">⚡ Dual-Streaming Mode</span>
+                <label class="pill" for="tempSelect">
+                    Temp:
+                    <select id="tempSelect" class="temp-select">
+                        <option value="0.2">0.2</option>
+                        <option value="0.7" selected>0.7</option>
+                        <option value="1.0">1.0</option>
+                    </select>
+                </label>
+            </div>
+        </div>
+
+        <div class="workbench-grid">
+            <div>
+                <textarea id="promptInput" class="prompt-textarea" rows="5" placeholder="Write your prompt here..."></textarea>
+                <div class="prompt-footer">
+                    <div id="tagList" class="tag-list"></div>
+                    <span id="promptCounters" class="prompt-counters">0 characters · 0 words · Ctrl+Enter to Run</span>
+                </div>
+            </div>
+
+            <div class="selectors-column">
+                <div class="selector-pair">
+                    <div class="selector-box is-left">
+                        <label for="modelASelect">Model A Selector</label>
+                        <select id="modelASelect" class="model-select"></select>
+                        <div id="modelAMeta" class="selector-meta"></div>
+                    </div>
+
+                    <div class="selector-box is-right">
+                        <label for="modelBSelect">Model B Selector</label>
+                        <select id="modelBSelect" class="model-select"></select>
+                        <div id="modelBMeta" class="selector-meta"></div>
+                    </div>
+                </div>
+
+                <div class="run-actions">
+                    <button id="runBtn" type="button" class="btn-run">⚔ RUN DUAL DUEL (Ctrl+Enter)</button>
+                    <button id="stopBtn" type="button" class="btn-secondary btn-stop" disabled>■ Stop</button>
+                    <button id="resetBtn" type="button" class="btn-secondary">↻ Reset</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="duel-stage">
+        <article class="model-card">
+            <div id="cardKicker0" class="card-kicker">MODEL A</div>
+            <div class="card-header">
+                <div class="card-identity">
+                    <div id="cardBadge0" class="provider-badge">MO</div>
+                    <div>
+                        <h2 id="cardTitle0" class="card-title">Mock Fast (Demo)</h2>
+                        <div class="card-status-row">
+                            <span id="cardState0" class="state-badge">Ready</span>
+                            <span id="cardTimer0" class="live-timer">0.00s</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-toolbar">
+                    <button type="button" class="tool-btn" data-card="0" data-action="copy">Copy</button>
+                    <button type="button" class="tool-btn" data-card="0" data-action="diff">Diff View</button>
+                    <button type="button" class="tool-btn" data-card="0" data-action="json">Raw JSON</button>
+                    <button type="button" class="tool-btn" data-card="0" data-action="fullscreen">Fullscreen</button>
+                </div>
+            </div>
+
+            <div class="card-metrics">
+                <div class="metric-chip">
+                    <div class="metric-chip-label"><span>Time</span></div>
+                    <div id="mTime0" class="metric-chip-value">—</div>
+                    <div class="mini-bar"><i id="bTime0"></i></div>
+                </div>
+                <div class="metric-chip">
+                    <div class="metric-chip-label"><span>Tokens</span></div>
+                    <div id="mTokens0" class="metric-chip-value">—</div>
+                    <div class="mini-bar"><i id="bTokens0"></i></div>
+                </div>
+                <div class="metric-chip">
+                    <div class="metric-chip-label"><span>Cost</span></div>
+                    <div id="mCost0" class="metric-chip-value">—</div>
+                    <div class="mini-bar"><i id="bCost0"></i></div>
+                </div>
+                <div class="metric-chip">
+                    <div class="metric-chip-label"><span>Speed</span></div>
+                    <div id="mSpeed0" class="metric-chip-value">—</div>
+                    <div class="mini-bar"><i id="bSpeed0"></i></div>
+                </div>
+            </div>
+
+            <div class="card-output-wrap">
+                <pre id="cardOutput0" class="output-code"><span class="output-placeholder">Run a duel to see Model A stream live...</span></pre>
+            </div>
+
+            <div id="cardFooter0" class="card-footer">Ready for duel</div>
+        </article>
+
+        <div class="vs-column">
+            <div class="vs-badge">VS</div>
+            <div id="roundCounter" class="vs-round">ROUND #0</div>
+        </div>
+
+        <article class="model-card is-right">
+            <div id="cardKicker1" class="card-kicker">MODEL B</div>
+            <div class="card-header">
+                <div class="card-identity">
+                    <div id="cardBadge1" class="provider-badge">MO</div>
+                    <div>
+                        <h2 id="cardTitle1" class="card-title">Mock Smart (Demo)</h2>
+                        <div class="card-status-row">
+                            <span id="cardState1" class="state-badge">Ready</span>
+                            <span id="cardTimer1" class="live-timer">0.00s</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-toolbar">
+                    <button type="button" class="tool-btn" data-card="1" data-action="copy">Copy</button>
+                    <button type="button" class="tool-btn" data-card="1" data-action="diff">Diff View</button>
+                    <button type="button" class="tool-btn" data-card="1" data-action="json">Raw JSON</button>
+                    <button type="button" class="tool-btn" data-card="1" data-action="fullscreen">Fullscreen</button>
+                </div>
+            </div>
+
+            <div class="card-metrics">
+                <div class="metric-chip">
+                    <div class="metric-chip-label"><span>Time</span></div>
+                    <div id="mTime1" class="metric-chip-value">—</div>
+                    <div class="mini-bar"><i id="bTime1"></i></div>
+                </div>
+                <div class="metric-chip">
+                    <div class="metric-chip-label"><span>Tokens</span></div>
+                    <div id="mTokens1" class="metric-chip-value">—</div>
+                    <div class="mini-bar"><i id="bTokens1"></i></div>
+                </div>
+                <div class="metric-chip">
+                    <div class="metric-chip-label"><span>Cost</span></div>
+                    <div id="mCost1" class="metric-chip-value">—</div>
+                    <div class="mini-bar"><i id="bCost1"></i></div>
+                </div>
+                <div class="metric-chip">
+                    <div class="metric-chip-label"><span>Speed</span></div>
+                    <div id="mSpeed1" class="metric-chip-value">—</div>
+                    <div class="mini-bar"><i id="bSpeed1"></i></div>
+                </div>
+            </div>
+
+            <div class="card-output-wrap">
+                <pre id="cardOutput1" class="output-code"><span class="output-placeholder">Run a duel to see Model B stream live...</span></pre>
+            </div>
+
+            <div id="cardFooter1" class="card-footer">Ready for duel</div>
+        </article>
+    </section>
+
+    <section class="summary-panel">
+        <div>
+            <div class="summary-kicker">🏆 METRIC COMPARISON SUMMARY</div>
+            <p id="summaryText" class="summary-text">
+                Run a duel to compare latency, token cost, and generation speed side by side.
+            </p>
+        </div>
+
+        <div class="summary-bars">
+            <div>
+                <div class="cmp-item-title">Latency / Time</div>
+                <div class="cmp-row"><span>Model A</span><div class="cmp-track"><i id="cmpTimeA" class="cmp-fill-a"></i></div><span id="cmpTimeValA">—</span></div>
+                <div class="cmp-row"><span>Model B</span><div class="cmp-track"><i id="cmpTimeB" class="cmp-fill-b"></i></div><span id="cmpTimeValB">—</span></div>
+            </div>
+            <div>
+                <div class="cmp-item-title">Estimated Cost</div>
+                <div class="cmp-row"><span>Model A</span><div class="cmp-track"><i id="cmpCostA" class="cmp-fill-a"></i></div><span id="cmpCostValA">—</span></div>
+                <div class="cmp-row"><span>Model B</span><div class="cmp-track"><i id="cmpCostB" class="cmp-fill-b"></i></div><span id="cmpCostValB">—</span></div>
+            </div>
+            <div>
+                <div class="cmp-item-title">Generation Speed</div>
+                <div class="cmp-row"><span>Model A</span><div class="cmp-track"><i id="cmpSpeedA" class="cmp-fill-a"></i></div><span id="cmpSpeedValA">—</span></div>
+                <div class="cmp-row"><span>Model B</span><div class="cmp-track"><i id="cmpSpeedB" class="cmp-fill-b"></i></div><span id="cmpSpeedValB">—</span></div>
+            </div>
+            <div>
+                <div class="cmp-item-title">Response Size</div>
+                <div class="cmp-row"><span>Model A</span><div class="cmp-track"><i id="cmpSizeA" class="cmp-fill-a"></i></div><span id="cmpSizeValA">—</span></div>
+                <div class="cmp-row"><span>Model B</span><div class="cmp-track"><i id="cmpSizeB" class="cmp-fill-b"></i></div><span id="cmpSizeValB">—</span></div>
+            </div>
+        </div>
+
+        <div class="summary-actions">
+            <button id="toggleGlobalDiffBtn" type="button" class="btn-secondary">Toggle Diff View</button>
+            <button id="shareReportBtn" type="button" class="btn-secondary">Share Duel Report</button>
+        </div>
+    </section>
+</div>
+
+<!-- API Keys Modal -->
+<div id="apiKeysModal" class="modal-backdrop">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>🔑 Bring Your Own API Keys (Local Browser Only)</h3>
+            <button type="button" class="tool-btn" data-close-modal="apiKeysModal">Close</button>
+        </div>
+        <div class="modal-body">
+            <p class="summary-text">
+                Keys stay strictly inside your browser's <code>localStorage</code> and are sent only when you duel with OpenAI or Gemini.
+            </p>
+            <div class="form-field">
+                <label for="openaiKeyInput">OpenAI API Key</label>
+                <input id="openaiKeyInput" type="password" placeholder="sk-..." autocomplete="off" />
+            </div>
+            <div class="form-field">
+                <label for="geminiKeyInput">Google Gemini API Key</label>
+                <input id="geminiKeyInput" type="password" placeholder="AIza..." autocomplete="off" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button id="clearApiKeysBtn" type="button" class="btn-secondary">Clear Keys</button>
+            <button id="saveApiKeysBtn" type="button" class="btn-run" style="flex:0;">Save Keys</button>
         </div>
     </div>
 </div>
 
+<!-- History Modal -->
+<div id="historyModal" class="modal-backdrop">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>🕘 Session Duel History</h3>
+            <button type="button" class="tool-btn" data-close-modal="historyModal">Close</button>
+        </div>
+        <div id="historyList" class="modal-body"></div>
+    </div>
+</div>
+
+<!-- Inspect / Raw JSON / Fullscreen Modal -->
+<div id="inspectModal" class="modal-backdrop">
+    <div class="modal-card" style="width:min(920px, 100%);">
+        <div class="modal-header">
+            <h3 id="inspectModalTitle">Inspect Output</h3>
+            <button type="button" class="tool-btn" data-close-modal="inspectModal">Close</button>
+        </div>
+        <div class="modal-body">
+            <pre id="inspectModalContent" class="output-code"></pre>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
 @section Scripts {
-    <script>
-        async function loadModels() {
-            const response = await fetch('/api/models');
-            const models = await response.json();
-            const container = document.getElementById('models');
-
-            container.innerHTML = models.map((item, index) => `
-                <div class="col-md-6">
-                    <label class="card h-100 p-3">
-                        <div class="form-check">
-                            <input
-                                class="form-check-input model-checkbox"
-                                type="checkbox"
-                                value="${item.providerId}|${item.model.id}"
-                                id="model-${index}">
-                            <span class="form-check-label" for="model-${index}">
-                                <strong>${item.model.displayName}</strong>
-                                <br>
-                                <small class="text-muted">
-                                    ${item.providerDisplayName}
-                                </small>
-                            </span>
-                        </div>
-                    </label>
-                </div>
-            `).join('');
-
-            document.getElementById('duelButton').disabled = false;
-        }
-
-        loadModels();
-    </script>
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script src="~/js/duel.js" asp-append-version="true"></script>
 }
