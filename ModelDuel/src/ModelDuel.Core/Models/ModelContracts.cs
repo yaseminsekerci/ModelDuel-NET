@@ -1,13 +1,15 @@
 namespace ModelDuel.Core.Models;
 
 /// <summary>
-/// Describes a specific AI model offered by a provider along with its token pricing.
+/// Describes a specific AI model offered by a provider along with its token pricing and limits.
 /// </summary>
 public sealed record ModelInfo(
     string Id,
     string DisplayName,
     decimal InputCostPerMillionTokens,
-    decimal OutputCostPerMillionTokens)
+    decimal OutputCostPerMillionTokens,
+    int ContextWindowTokens = 128_000,
+    bool RequiresApiKey = false)
 {
     /// <summary>
     /// Calculates the estimated USD cost for a single prompt/response pair.
@@ -45,4 +47,5 @@ public sealed record ModelStreamChunk(
     bool IsComplete = false,
     int? InputTokens = null,
     int? OutputTokens = null,
-    string? ErrorMessage = null);
+    string? ErrorMessage = null,
+    string? FinishReason = null);
