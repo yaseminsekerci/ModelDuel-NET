@@ -1,29 +1,81 @@
+using ModelDuel.Application;
+using ModelDuel.Application.Models;
+using ModelDuel.Core;
+using ModelDuel.Providers;
+using ModelDuel.Web.Hubs;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR();
+
+builder.Services.AddSingleton<IModelProvider, MockModelProvider>();
+builder.Services.AddHttpClient<IModelProvider, OpenAiProvider>();
+builder.Services.AddHttpClient<IModelProvider, GeminiProvider>();
+
+builder.Services.AddScoped<DuelService>();
+builder.Services.AddSingleton<DuelHistoryService>();
+builder.Services.AddSingleton<DuelCancellationRegistry>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();
 app.UseRouting();
-
 app.UseAuthorization();
 
-app.MapStaticAssets();
+app.MapGet(
+    "/api/models",
+    (DuelService duelService) => Results.Ok(duelService.GetAvailableModels()));
+
+app.MapGet(
+    "/api/history",
+    (DuelHistoryService historyService) => Results.Ok(new
+    {
+        stats = historyService.GetStats(),
+        entries = historyService.GetRecent()
+    }));
+
+app.MapPost(
+    "/api/duels",
+    async (
+        DuelRequest request,
+        DuelService duelService,
+        DuelHistoryService historyService,
+        CancellationToken cancellationToken) =>
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.Prompt))
+        {
+            return Results.BadRequest(new { error = "Prompt cannot be empty." });
+        }
+
+        if (request.Targets is null || request.Targets.Count == 0)
+        {
+            return Results.BadRequest(new { error = "At least one model target is required." });
+        }
+
+        try
+        {
+            var result = await duelService.RunDuelAsync(request, cancellationToken: cancellationToken);
+            var entry = historyService.Record(result);
+            return Results.Ok(new { result, entry, stats = historyService.GetStats() });
+        }
+        catch (ArgumentOutOfRangeException ex)
+        {
+            return Results.BadRequest(new { error = ex.Message });
+        }
+    });
+
+app.MapHub<DuelHub>("/hubs/duel");
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
-    .WithStaticAssets();
-
+    pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
