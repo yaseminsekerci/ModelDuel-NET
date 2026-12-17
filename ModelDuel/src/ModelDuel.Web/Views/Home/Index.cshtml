@@ -6,27 +6,53 @@
     <link rel="stylesheet" href="~/css/duel.css" asp-append-version="true" />
 }
 
-<div class="page">
-    <header class="nav">
-        <div class="brand">
-            <span class="brand-dot"></span>
-            <span>ModelDuel</span>
+<div class="workspace-layout">
+    <aside id="historySidebar" class="sidebar" aria-label="Geçmiş düellolar">
+        <div class="sidebar-head">
+            <div class="sidebar-title">
+                <span>Geçmiş Düellolar</span>
+                <span id="historyCount" class="count-pill">0</span>
+            </div>
+            <button id="closeSidebarBtn" type="button" class="icon-btn" title="Paneli gizle">«</button>
         </div>
 
-        <div class="nav-actions">
-            <span id="connStatus" class="conn-pill">Bağlanıyor...</span>
-            <button id="boardBtn" type="button" class="ghost-btn">🏆 Skor Tablosu</button>
-            <button id="keysBtn" type="button" class="ghost-btn">API Anahtarları</button>
+        <div id="historyList" class="history-list">
+            <p class="history-empty">Henüz düello yapılmadı. İlk sorunu yarıştır!</p>
         </div>
-    </header>
+    </aside>
 
-    <main class="container">
-        <section class="intro">
-            <h1>Aynı soruyu sor.<br /><span>En iyi cevabı seç.</span></h1>
-            <p>İki modeli yan yana çalıştır, hızını ve cevabını tek bakışta karşılaştır.</p>
-        </section>
+    <div class="page">
+        <header class="nav">
+            <div class="nav-left">
+                <button id="sidebarToggle" type="button" class="ghost-btn sidebar-toggle" title="Geçmiş panelini aç/kapat">
+                    ☰ Geçmiş
+                </button>
+                <div class="brand">
+                    <span class="brand-dot"></span>
+                    <span>ModelDuel</span>
+                </div>
+            </div>
 
-        <section class="composer">
+            <div class="nav-actions">
+                <span id="connStatus" class="conn-pill">Bağlanıyor...</span>
+                <button id="boardBtn" type="button" class="ghost-btn">🏆 Skor Tablosu</button>
+                <button id="keysBtn" type="button" class="ghost-btn">API Anahtarları</button>
+            </div>
+        </header>
+
+        <main class="container">
+            <section class="intro">
+                <div class="orb-stage" aria-hidden="true">
+                    <div class="orb-ring orb-ring-1"></div>
+                    <div class="orb-ring orb-ring-2"></div>
+                    <div class="orb-ring orb-ring-3"></div>
+                    <div class="orb-core"></div>
+                </div>
+                <h1>Aynı soruyu sor.<br /><span>En iyi cevabı seç.</span></h1>
+                <p>İki modeli yan yana çalıştır, hızını ve cevabını tek bakışta karşılaştır.</p>
+            </section>
+
+            <section class="composer" data-tilt>
             <div class="composer-top">
                 <div class="quick-pills">
                     <button type="button" class="q-pill is-active" data-preset="general">Genel</button>
@@ -59,7 +85,7 @@
         </section>
 
         <section id="arena" class="arena">
-            <article class="card" id="card0">
+            <article class="card" id="card0" data-tilt>
                 <div class="card-top">
                     <div class="card-title-wrap">
                         <span class="dot dot-a"></span>
@@ -80,7 +106,7 @@
                 </div>
             </article>
 
-            <article class="card" id="card1">
+            <article class="card" id="card1" data-tilt>
                 <div class="card-top">
                     <div class="card-title-wrap">
                         <span class="dot dot-b"></span>
@@ -101,7 +127,8 @@
                 </div>
             </article>
         </section>
-    </main>
+        </main>
+    </div>
 </div>
 
 <div id="keysModal" class="modal-backdrop hidden">

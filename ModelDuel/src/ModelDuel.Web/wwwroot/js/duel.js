@@ -9,6 +9,11 @@
     };
 
     const el = {
+        historySidebar: document.getElementById("historySidebar"),
+        sidebarToggle: document.getElementById("sidebarToggle"),
+        closeSidebarBtn: document.getElementById("closeSidebarBtn"),
+        historyCount: document.getElementById("historyCount"),
+        historyList: document.getElementById("historyList"),
         connStatus: document.getElementById("connStatus"),
         promptInput: document.getElementById("promptInput"),
         modelASelect: document.getElementById("modelASelect"),
@@ -80,6 +85,7 @@
         finishRun();
         lastOutcomes = payload?.entry?.result?.outcomes || [];
         lastOutcomes.forEach(o => renderCardStat(o));
+        loadHistory();
     });
 
     function renderCardStat(outcome) {
@@ -292,7 +298,141 @@
         });
     }
 
+    async function loadHistory() {
+        try {
+            const res = await fetch("/api/history");
+            if (!res.ok) return;
+            const data = await res.json();
+            renderHistory(data.entries || []);
+        } catch {
+            // Keep existing list if offline.
+        }
+    }
+
+    function renderHistory(entries) {
+        el.historyCount.textContent = String(entries.length);
+        el.historyList.innerHTML = "";
+
+        if (!entries.length) {
+            const empty = document.createElement("p");
+            empty.className = "history-empty";
+            empty.textContent = "Henüz düello yapılmadı. İlk sorunu yarıştır!";
+            el.historyList.appendChild(empty);
+            return;
+        }
+
+        entries.forEach(entry => {
+            const item = document.createElement("div");
+            item.className = "history-item";
+
+            const promptEl = document.createElement("div");
+            promptEl.className = "history-prompt";
+            promptEl.textContent = entry.result.prompt;
+
+            const metaEl = document.createElement("div");
+            metaEl.className = "history-meta";
+
+            const names = document.createElement("span");
+            names.textContent = (entry.result.outcomes || []).map(o => o.displayName).join(" vs ");
+
+            const replayBtn = document.createElement("button");
+            replayBtn.type = "button";
+            replayBtn.className = "replay-btn";
+            replayBtn.textContent = "↻ Tekrar";
+            replayBtn.addEventListener("click", e => {
+                e.stopPropagation();
+                applyHistoryModels(entry);
+                el.promptInput.value = entry.result.prompt;
+                startDuel();
+            });
+
+            metaEl.appendChild(names);
+            metaEl.appendChild(replayBtn);
+            item.appendChild(promptEl);
+            item.appendChild(metaEl);
+
+            item.addEventListener("click", () => showHistoryEntry(entry));
+            el.historyList.appendChild(item);
+        });
+    }
+
+    function applyHistoryModels(entry) {
+        const outcomes = entry?.result?.outcomes || [];
+        if (outcomes[0]) el.modelASelect.value = `${outcomes[0].providerId}::${outcomes[0].modelId}`;
+        if (outcomes[1]) el.modelBSelect.value = `${outcomes[1].providerId}::${outcomes[1].modelId}`;
+    }
+
+    function showHistoryEntry(entry) {
+        if (running) return;
+        const outcomes = entry?.result?.outcomes || [];
+        el.promptInput.value = entry.result.prompt;
+        applyHistoryModels(entry);
+        revealed = true;
+        currentRunModels = outcomes.map(o => ({
+            providerId: o.providerId,
+            model: { id: o.modelId, displayName: o.displayName }
+        }));
+        lastOutcomes = outcomes;
+        hasVotedThisRound = true;
+        texts = ["", ""];
+        syncTitles();
+
+        outcomes.forEach(o => {
+            const i = o.targetIndex;
+            if (i !== 0 && i !== 1) return;
+            texts[i] = o.responseText || o.errorMessage || "";
+            const body = document.getElementById(`cardBody${i}`);
+            body.classList.remove("is-empty");
+            body.textContent = texts[i] || "(Boş yanıt)";
+            document.getElementById(`card${i}`).classList.remove("is-winner");
+            renderCardStat(o);
+        });
+
+        if (window.innerWidth <= 960) {
+            el.historySidebar.classList.add("is-collapsed");
+        }
+    }
+
+    function init3DTilt() {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+        document.querySelectorAll("[data-tilt]").forEach(surface => {
+            surface.addEventListener("pointermove", e => {
+                if (e.pointerType !== "mouse") return;
+                const tag = e.target.tagName;
+                if (tag === "TEXTAREA" || tag === "SELECT" || tag === "INPUT") {
+                    surface.style.setProperty("--rx", "0deg");
+                    surface.style.setProperty("--ry", "0deg");
+                    return;
+                }
+
+                const rect = surface.getBoundingClientRect();
+                const px = (e.clientX - rect.left) / rect.width;
+                const py = (e.clientY - rect.top) / rect.height;
+                const rx = (0.5 - py) * 3.4;
+                const ry = (px - 0.5) * 3.4;
+
+                surface.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+                surface.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+                surface.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+                surface.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
+            });
+
+            surface.addEventListener("pointerleave", () => {
+                surface.style.setProperty("--rx", "0deg");
+                surface.style.setProperty("--ry", "0deg");
+            });
+        });
+    }
+
     function bindEvents() {
+        el.sidebarToggle.addEventListener("click", () => {
+            el.historySidebar.classList.toggle("is-collapsed");
+        });
+
+        el.closeSidebarBtn.addEventListener("click", () => {
+            el.historySidebar.classList.add("is-collapsed");
+        });
         document.querySelectorAll(".q-pill").forEach(btn => {
             btn.addEventListener("click", () => {
                 document.querySelectorAll(".q-pill").forEach(b => b.classList.remove("is-active"));
@@ -341,6 +481,12 @@
                     revealed = true;
                     syncTitles();
                     lastOutcomes.forEach(o => renderCardStat(o));
+                    [0, 1].forEach(i => {
+                        const card = document.getElementById(`card${i}`);
+                        card.classList.remove("is-revealing");
+                        void card.offsetWidth;
+                        card.classList.add("is-revealing");
+                    });
                 }
 
                 [0, 1].forEach(i => document.getElementById(`card${i}`).classList.toggle("is-winner", i === winner));
@@ -400,10 +546,14 @@
     }
 
     async function init() {
+        if (window.innerWidth <= 960) {
+            el.historySidebar.classList.add("is-collapsed");
+        }
         bindEvents();
+        init3DTilt();
         updateKeysButtonLabel();
         el.promptInput.value = PRESETS.general;
-        await loadModels();
+        await Promise.all([loadModels(), loadHistory()]);
         try {
             await connection.start();
             setStatus(true, "Canlı Bağlı");
