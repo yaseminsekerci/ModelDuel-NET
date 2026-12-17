@@ -20,6 +20,8 @@
         closeModalBtn: document.getElementById("closeModalBtn"),
         saveKeysBtn: document.getElementById("saveKeysBtn"),
         clearKeysBtn: document.getElementById("clearKeysBtn"),
+        verifyGeminiBtn: document.getElementById("verifyGeminiBtn"),
+        geminiVerifyMsg: document.getElementById("geminiVerifyMsg"),
         openaiKey: document.getElementById("openaiKey"),
         geminiKey: document.getElementById("geminiKey"),
         toast: document.getElementById("toast")
@@ -179,6 +181,35 @@
         el.stopBtn.classList.add("hidden");
     }
 
+    function updateKeysButtonLabel() {
+        const hasAny = Boolean((keys.gemini || "").trim() || (keys.openai || "").trim());
+        el.keysBtn.textContent = hasAny ? "API Anahtarları ✓" : "API Anahtarları";
+    }
+
+    async function verifyGeminiKey() {
+        const apiKey = el.geminiKey.value.trim();
+        el.verifyGeminiBtn.disabled = true;
+        el.verifyGeminiBtn.textContent = "Test ediliyor...";
+        el.geminiVerifyMsg.classList.remove("hidden", "is-ok", "is-err");
+
+        try {
+            const res = await fetch("/api/providers/gemini/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ apiKey })
+            });
+            const data = await res.json();
+            el.geminiVerifyMsg.textContent = data.message || "";
+            el.geminiVerifyMsg.classList.add(data.isValid ? "is-ok" : "is-err");
+        } catch {
+            el.geminiVerifyMsg.textContent = "Sunucuya ulaşılamadı.";
+            el.geminiVerifyMsg.classList.add("is-err");
+        } finally {
+            el.verifyGeminiBtn.disabled = false;
+            el.verifyGeminiBtn.textContent = "Test Et";
+        }
+    }
+
     function bindEvents() {
         document.querySelectorAll(".q-pill").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -220,8 +251,11 @@
         el.keysBtn.addEventListener("click", () => {
             el.openaiKey.value = keys.openai || "";
             el.geminiKey.value = keys.gemini || "";
+            el.geminiVerifyMsg.classList.add("hidden");
             el.keysModal.classList.remove("hidden");
         });
+
+        el.verifyGeminiBtn.addEventListener("click", verifyGeminiKey);
 
         el.closeModalBtn.addEventListener("click", () => el.keysModal.classList.add("hidden"));
         el.keysModal.addEventListener("click", e => {
@@ -231,6 +265,7 @@
         el.saveKeysBtn.addEventListener("click", () => {
             keys = { openai: el.openaiKey.value.trim(), gemini: el.geminiKey.value.trim() };
             localStorage.setItem(KEYS_STORAGE, JSON.stringify(keys));
+            updateKeysButtonLabel();
             el.keysModal.classList.add("hidden");
             showToast("Anahtarlar kaydedildi");
         });
@@ -240,12 +275,15 @@
             localStorage.removeItem(KEYS_STORAGE);
             el.openaiKey.value = "";
             el.geminiKey.value = "";
+            el.geminiVerifyMsg.classList.add("hidden");
+            updateKeysButtonLabel();
             showToast("Anahtarlar temizlendi");
         });
     }
 
     async function init() {
         bindEvents();
+        updateKeysButtonLabel();
         el.promptInput.value = PRESETS.general;
         await loadModels();
         try {

@@ -426,6 +426,55 @@ body {
     outline: none;
 }
 
+.input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.guide-box {
+    background: rgba(56, 189, 248, 0.06);
+    border: 1px solid rgba(56, 189, 248, 0.2);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 0.82rem;
+    line-height: 1.55;
+    color: var(--muted);
+}
+
+.guide-box strong {
+    color: var(--text);
+    display: block;
+    margin-bottom: 6px;
+}
+
+.guide-box ol {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.guide-box a {
+    color: var(--accent-a);
+    text-decoration: none;
+}
+
+.guide-box a:hover {
+    text-decoration: underline;
+}
+
+.verify-msg {
+    font-size: 0.78rem;
+    margin-top: 2px;
+}
+
+.verify-msg.is-ok {
+    color: var(--success);
+}
+
+.verify-msg.is-err {
+    color: #fb7185;
+}
+
 .modal-actions {
     display: flex;
     justify-content: flex-end;

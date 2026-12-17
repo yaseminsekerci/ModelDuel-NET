@@ -103,17 +103,29 @@
             <h2>API Anahtarları</h2>
             <button id="closeModalBtn" type="button" class="icon-btn">Kapat</button>
         </div>
-        <p class="modal-note">
-            Anahtarların sadece kendi tarayıcında saklanır. Demo modelleri için anahtar gerekmez.
-        </p>
+        <div class="guide-box">
+            <strong>Ücretsiz Google Gemini anahtarı nasıl alınır?</strong>
+            <ol>
+                <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> sayfasına Google hesabınla gir.</li>
+                <li><b>Create API key</b> butonuna bas ve anahtarı kopyala.</li>
+                <li>Aşağıya yapıştırıp <b>Test Et</b> ve <b>Kaydet</b>'e bas.</li>
+            </ol>
+        </div>
         <label class="field">
-            <span>OpenAI API Key</span>
+            <span>Google Gemini API Key (Ücretsiz)</span>
+            <div class="input-row">
+                <input id="geminiKey" type="password" placeholder="AIza..." autocomplete="off" />
+                <button id="verifyGeminiBtn" type="button" class="ghost-btn">Test Et</button>
+            </div>
+            <small id="geminiVerifyMsg" class="verify-msg hidden"></small>
+        </label>
+        <label class="field">
+            <span>OpenAI API Key (Opsiyonel)</span>
             <input id="openaiKey" type="password" placeholder="sk-..." autocomplete="off" />
         </label>
-        <label class="field">
-            <span>Google Gemini API Key</span>
-            <input id="geminiKey" type="password" placeholder="AIza..." autocomplete="off" />
-        </label>
+        <p class="modal-note">
+            Anahtarların yalnızca kendi tarayıcında saklanır, sunucuya kaydedilmez.
+        </p>
         <div class="modal-actions">
             <button id="clearKeysBtn" type="button" class="ghost-btn">Temizle</button>
             <button id="saveKeysBtn" type="button" class="primary-btn">Kaydet</button>

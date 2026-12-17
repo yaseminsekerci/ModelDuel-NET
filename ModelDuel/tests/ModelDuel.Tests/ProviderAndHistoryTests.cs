@@ -56,7 +56,7 @@ public class ProviderAndHistoryTests
         var provider = new GeminiProvider(new HttpClient(new StubSseHandler(string.Empty)));
         var chunks = new List<ModelStreamChunk>();
 
-        await foreach (var chunk in provider.StreamResponseAsync(new ModelRequest("gemini-2.5-flash", "Hello", ApiKey: " ")))
+        await foreach (var chunk in provider.StreamResponseAsync(new ModelRequest("gemini-3.8-flash", "Hello", ApiKey: " ")))
         {
             chunks.Add(chunk);
         }
@@ -76,7 +76,7 @@ public class ProviderAndHistoryTests
         var provider = new GeminiProvider(new HttpClient(new StubSseHandler(sse)));
         var chunks = new List<ModelStreamChunk>();
 
-        await foreach (var chunk in provider.StreamResponseAsync(new ModelRequest("gemini-2.5-flash", "Selam", ApiKey: "AIza-test")))
+        await foreach (var chunk in provider.StreamResponseAsync(new ModelRequest("gemini-3.8-flash", "Selam", ApiKey: "AIza-test")))
         {
             chunks.Add(chunk);
         }
@@ -87,6 +87,21 @@ public class ProviderAndHistoryTests
         Assert.Equal(7, finalChunk.InputTokens);
         Assert.Equal(2, finalChunk.OutputTokens);
         Assert.Equal("stop", finalChunk.FinishReason);
+    }
+
+    [Fact]
+    public async Task GeminiProvider_VerifyKeyAsync_ParsesAvailableGeminiModels()
+    {
+        const string modelsJson =
+            "{\"models\":[{\"name\":\"models/gemini-3.8-flash\",\"supportedGenerationMethods\":[\"generateContent\"]}," +
+            "{\"name\":\"models/embedding-001\",\"supportedGenerationMethods\":[\"embedContent\"]}]}";
+
+        var provider = new GeminiProvider(new HttpClient(new StubSseHandler(modelsJson)));
+        var (isValid, models, _) = await provider.VerifyKeyAsync("AIza-test");
+
+        Assert.True(isValid);
+        var model = Assert.Single(models);
+        Assert.Equal("gemini-3.8-flash", model);
     }
 
     [Fact]

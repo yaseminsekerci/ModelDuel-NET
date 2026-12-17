@@ -11,7 +11,8 @@ builder.Services.AddSignalR();
 
 builder.Services.AddSingleton<IModelProvider, MockModelProvider>();
 builder.Services.AddHttpClient<IModelProvider, OpenAiProvider>();
-builder.Services.AddHttpClient<IModelProvider, GeminiProvider>();
+builder.Services.AddHttpClient<GeminiProvider>();
+builder.Services.AddTransient<IModelProvider>(sp => sp.GetRequiredService<GeminiProvider>());
 
 builder.Services.AddScoped<DuelService>();
 builder.Services.AddSingleton<DuelHistoryService>();
@@ -33,6 +34,17 @@ app.UseAuthorization();
 app.MapGet(
     "/api/models",
     (DuelService duelService) => Results.Ok(duelService.GetAvailableModels()));
+
+app.MapPost(
+    "/api/providers/gemini/verify",
+    async (
+        GeminiKeyCheckRequest body,
+        GeminiProvider geminiProvider,
+        CancellationToken cancellationToken) =>
+    {
+        var (isValid, models, message) = await geminiProvider.VerifyKeyAsync(body.ApiKey, cancellationToken);
+        return Results.Ok(new { isValid, models, message });
+    });
 
 app.MapGet(
     "/api/history",
@@ -79,3 +91,5 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+
+public sealed record GeminiKeyCheckRequest(string? ApiKey);

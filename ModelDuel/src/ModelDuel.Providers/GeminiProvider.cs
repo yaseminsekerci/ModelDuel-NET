@@ -7,7 +7,7 @@ using ModelDuel.Core.Models;
 namespace ModelDuel.Providers;
 
 /// <summary>
-/// Streams responses from Google Gemini using the user's own API key (BYOK).
+/// Streams responses from Google Gemini using the user's own free or paid API key (BYOK).
 /// </summary>
 public sealed class GeminiProvider : IModelProvider
 {
@@ -24,9 +24,70 @@ public sealed class GeminiProvider : IModelProvider
 
     public IReadOnlyList<ModelInfo> SupportedModels { get; } =
     [
-        new ModelInfo("gemini-2.5-flash", "Gemini 2.5 Flash", 0.15m, 0.60m, ContextWindowTokens: 1_000_000, RequiresApiKey: true),
-        new ModelInfo("gemini-2.5-pro", "Gemini 2.5 Pro", 1.25m, 10.00m, ContextWindowTokens: 1_000_000, RequiresApiKey: true)
+        new ModelInfo("gemini-3.8-flash", "Gemini 3.8 Flash", 0.15m, 0.60m, ContextWindowTokens: 1_000_000, RequiresApiKey: true),
+        new ModelInfo("gemini-3.8-flash-lite", "Gemini 3.8 Flash-Lite", 0.08m, 0.30m, ContextWindowTokens: 1_000_000, RequiresApiKey: true)
     ];
+
+    /// <summary>
+    /// Verifies that a user-supplied Gemini API key works by calling Google's models endpoint.
+    /// </summary>
+    public async Task<(bool IsValid, IReadOnlyList<string> Models, string Message)> VerifyKeyAsync(
+        string? apiKey,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            return (false, [], "Lütfen önce bir Gemini API anahtarı yapıştırın.");
+        }
+
+        using var httpRequest = new HttpRequestMessage(
+            HttpMethod.Get,
+            "https://generativelanguage.googleapis.com/v1beta/models");
+        httpRequest.Headers.Add("x-goog-api-key", apiKey.Trim());
+
+        try
+        {
+            using var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                var err = await ProviderStreamHelper.ReadApiErrorAsync(response, cancellationToken);
+                return (false, [], err);
+            }
+
+            var json = await response.Content.ReadAsStringAsync(cancellationToken);
+            using var doc = JsonDocument.Parse(json);
+
+            var discovered = new List<string>();
+            if (doc.RootElement.TryGetProperty("models", out var modelsProp) &&
+                modelsProp.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in modelsProp.EnumerateArray())
+                {
+                    if (!item.TryGetProperty("name", out var nameProp))
+                    {
+                        continue;
+                    }
+
+                    var rawName = nameProp.GetString() ?? string.Empty;
+                    var shortName = rawName.StartsWith("models/", StringComparison.Ordinal)
+                        ? rawName["models/".Length..]
+                        : rawName;
+
+                    if (shortName.Contains("gemini", StringComparison.OrdinalIgnoreCase) &&
+                        SupportsGenerateContent(item))
+                    {
+                        discovered.Add(shortName);
+                    }
+                }
+            }
+
+            return (true, discovered, $"Bağlantı başarılı! {discovered.Count} Gemini modeli erişilebilir.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return (false, [], $"Bağlantı hatası: {ex.Message}");
+        }
+    }
 
     public async IAsyncEnumerable<ModelStreamChunk> StreamResponseAsync(
         ModelRequest request,
@@ -139,5 +200,24 @@ public sealed class GeminiProvider : IModelProvider
             InputTokens: inputTokens,
             OutputTokens: outputTokens,
             FinishReason: finishReason ?? "stop");
+    }
+
+    private static bool SupportsGenerateContent(JsonElement modelElement)
+    {
+        if (!modelElement.TryGetProperty("supportedGenerationMethods", out var methods) ||
+            methods.ValueKind != JsonValueKind.Array)
+        {
+            return true;
+        }
+
+        foreach (var method in methods.EnumerateArray())
+        {
+            if (string.Equals(method.GetString(), "generateContent", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
